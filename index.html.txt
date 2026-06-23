@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Smart Plug Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #fdeaea;   /* light red background */
+      margin: 0;
+      padding: 20px;
+    }
+
+    h2 {
+      text-align: center;
+      color: #8b0000;
+    }
+
+    .container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .card {
+      background: #fff5f5;
+      border-radius: 12px;
+      padding: 18px;
+      margin: 15px;
+      width: 360px;
+      box-shadow: 0 6px 12px rgba(150,0,0,0.15);
+    }
+
+    .card h3 {
+      color: #b22222;
+    }
+
+    .on {
+      color: green;
+      font-weight: bold;
+    }
+
+    .off {
+      color: red;
+      font-weight: bold;
+    }
+
+    button {
+      padding: 8px 14px;
+      margin: 4px;
+      border-radius: 6px;
+      border: none;
+      background: #d9534f;
+      color: white;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #c9302c;
+    }
+
+    input[type="number"] {
+      width: 80px;
+      padding: 6px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      margin-top: 6px;
+    }
+
+    canvas {
+      margin-top: 10px;
+    }
+
+    /* LLM / AI PANEL */
+    .ai-box {
+      background: #fff;
+      border-left: 6px solid #d9534f;
+      padding: 15px;
+      margin: 20px auto;
+      width: 80%;
+      max-width: 800px;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    }
+
+    .ai-box h3 {
+      color: #b22222;
+      margin-top: 0;
+    }
+
+    .ai-text {
+      color: #333;
+      font-style: italic;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>🔌 Smart Plug Control Dashboard</h2>
+
+<!-- ===== AI / LLM OUTPUT SPACE ===== -->
+<div class="ai-box">
+  <h3>🤖 AI / LLM Assistant</h3>
+  <p id="aiText" class="ai-text">
+    Waiting for AI insights...
+  </p>
+</div>
+
+<div class="container">
+
+<!-- ================= PLUG 1 ================= -->
+<div class="card">
+  <h3>Plug 1 | Relay: <span id="r1" class="off">OFF</span></h3>
+
+  <p>
+    Voltage: <span id="v1">--</span> V<br>
+    Current: <span id="i1">--</span> A<br>
+    Power: <span id="p1">--</span> W<br>
+    Energy: <span id="e1">--</span> Wh<br>
+    Frequency: <span id="f1">--</span> Hz<br>
+    PF: <span id="pf1">--</span><br>
+    Earth Leakage: <span id="el1">--</span> A
+  </p>
+
+  <canvas id="chart1"></canvas>
+
+  <button onclick="send(1,'ON')">ON</button>
+  <button onclick="send(1,'OFF')">OFF</button>
+  <button onclick="send(1,'AUTO')">AUTO</button><br>
+
+  Timer (seconds):<br>
+  <input id="t1" type="number" min="1" step="1" placeholder="> 0">
+  <button onclick="timerOn(1)">START</button>
+</div>
+
+<!-- ================= PLUG 2 ================= -->
+<div class="card">
+  <h3>Plug 2 | Relay: <span id="r2" class="off">OFF</span></h3>
+
+  <p>
+    Voltage: <span id="v2">--</span> V<br>
+    Current: <span id="i2">--</span> A<br>
+    Power: <span id="p2">--</span> W<br>
+    Energy: <span id="e2">--</span> Wh<br>
+    Frequency: <span id="f2">--</span> Hz<br>
+    PF: <span id="pf2">--</span><br>
+    Earth Leakage: <span id="el2">--</span> A
+  </p>
+
+  <canvas id="chart2"></canvas>
+
+  <button onclick="send(2,'ON')">ON</button>
+  <button onclick="send(2,'OFF')">OFF</button>
+  <button onclick="send(2,'AUTO')">AUTO</button><br>
+
+  Timer (seconds):<br>
+  <input id="t2" type="number" min="1" step="1" placeholder="> 0">
+  <button onclick="timerOn(2)">START</button>
+</div>
+
+</div>
+
+<script>
+/* ================= CHARTS ================= */
+function createChart(id){
+  return new Chart(document.getElementById(id), {
+    type:'line',
+    data:{
+      labels:[],
+      datasets:[{
+        label:'Power (W)',
+        data:[],
+        borderColor:'#d9534f',
+        fill:false
+      }]
+    },
+    options:{
+      responsive:true,
+      animation:false,
+      scales:{ x:{ display:false } }
+    }
+  });
+}
+
+const c1 = createChart("chart1");
+const c2 = createChart("chart2");
+
+function updateChart(chart, val){
+  if(chart.data.labels.length > 25){
+    chart.data.labels.shift();
+    chart.data.datasets[0].data.shift();
+  }
+  chart.data.labels.push("");
+  chart.data.datasets[0].data.push(val);
+  chart.update();
+}
+
+/* ================= COMMANDS ================= */
+function send(plug, cmd){
+  fetch(`/cmd?plug=${plug}&cmd=${cmd}`);
+}
+
+function timerOn(plug){
+  let t = document.getElementById("t"+plug).value;
+
+  if (!t || t <= 0) {
+    alert("Timer must be a positive number!");
+    return;
+  }
+
+  fetch(`/cmd?plug=${plug}&cmd=ON&time=${t}`);
+}
+
+/* ================= DATA UPDATE ================= */
+function updateUI(d){
+  let id = d.plug;
+
+  document.getElementById("v"+id).innerText = d.voltage;
+  document.getElementById("i"+id).innerText = d.current;
+  document.getElementById("p"+id).innerText = d.power;
+  document.getElementById("e"+id).innerText = d.energy;
+  document.getElementById("f"+id).innerText = d.frequency;
+  document.getElementById("pf"+id).innerText = d.pf;
+  document.getElementById("el"+id).innerText = d.earth_leakage;
+
+  let r = document.getElementById("r"+id);
+  r.innerText = d.relay;
+  r.className = d.relay === "ON" ? "on" : "off";
+
+  if(id === 1) updateChart(c1, d.power);
+  if(id === 2) updateChart(c2, d.power);
+}
+
+/* ================= FETCH DATA ================= */
+setInterval(() => {
+  fetch("/data")
+    .then(r => r.json())
+    .then(arr => arr.forEach(updateUI));
+}, 2000);
+
+/* ===== Example AI text update (from backend later) ===== */
+// document.getElementById("aiText").innerText =
+//   "High power detected on Plug 1. Suggested action: AUTO mode.";
+
+</script>
+
+</body>
+</html>
